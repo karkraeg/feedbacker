@@ -3,13 +3,13 @@
         <div class="box">
             <h1 class="title is-3">
 
-                Über Feedbacker
+                Über Feedbacksafe
             </h1>
 
             <div class="content">
-                <h2 class="subtitle is-5">Was ist Feedbacker?</h2>
+                <h2 class="subtitle is-5">Was ist Feedbacksafe?</h2>
                 <p>
-                    Feedbacker ist ein einfaches Tool zum Sammeln von Feedback.
+                    Feedbacksafe ist ein einfaches Tool zum Sammeln von Feedback.
                     Es wurde entwickelt, um schnell und unkompliziert Meinungen, Bewertungen und
                     Kommentare zu sammeln – sei es für Präsentationen, Veranstaltungen, Projekte
                     oder andere Anlässe.
@@ -113,7 +113,17 @@
                             <i class="fab fa-github"></i>
                         </span>
                         Original-Projekt: <a href="https://github.com/lgommans/presentation-feedback" target="_blank" rel="noopener noreferrer">
-                        github.com/lgommans/presentation-feedback</a>
+                        https://github.com/lgommans/presentation-feedback</a>
+                    </p>
+                </div>
+
+                <div class="notification is-light mt-4">
+                    <p class="is-size-7">
+                        <span class="icon has-text-info">
+                            <i class="fab fa-github"></i>
+                        </span>
+                        GitHub Repository <a href="https://github.com/karkraeg/feedbacker" target="_blank" rel="noopener noreferrer">
+                        https://github.com/karkraeg/feedbacker</a>
                     </p>
                 </div>
             </div>

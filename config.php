@@ -1,5 +1,5 @@
 <?php
-// Configuration file for Presentation Feedback Tool
+// Configuration file for Presentation Feedbacksafe
 
 // Database configuration
 define('DB_PATH', __DIR__ . '/data/feedback.db');

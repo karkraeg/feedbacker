@@ -79,7 +79,7 @@ $pageTitle = match($page) {
     'create' => 'Erstellen',
     'about' => 'Über uns',
     'impressum' => 'Impressum',
-    default => 'Feedback Tool'
+    default => 'Feedbacksafe'
 };
 ?>
 <!DOCTYPE html>
@@ -146,8 +146,8 @@ $pageTitle = match($page) {
             <div class="container has-text-centered">
                 <h1 class="title is-1">
                     <a href="index.php" class="has-text-white" style="text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 15px;">
-                        <img src="assets/logo.png" alt="Feedbacker Logo" style="height: 60px; width: auto;">
-                        <span>Feedbacker</span>
+                        <img src="assets/logo.png" alt="Feedbacksafe Logo" style="height: 60px; width: auto;">
+                        <span>Feedbacksafe</span>
                     </a>
                 </h1>
                 <p class="subtitle is-4">
