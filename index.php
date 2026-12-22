@@ -5,6 +5,30 @@ require_once 'includes/functions.php';
 
 $db = getDatabase();
 
+// Handle QR code PNG download (only for valid existing public codes)
+if (isset($_GET['qr_download']) && isset($_GET['code'])) {
+    $code = trim($_GET['code']);
+    $survey = getSurveyByPublicCode($code);
+
+    if ($survey) {
+        $publicUrl = getBaseUrl() . '?code=' . $survey['public_code'];
+        $qrUrl = generateQRCode($publicUrl, 512);
+        $context = stream_context_create(['http' => ['timeout' => 5]]);
+        $png = @file_get_contents($qrUrl, false, $context);
+
+        if ($png !== false) {
+            header('Content-Type: image/png');
+            header('Content-Disposition: attachment; filename="feedbacksafe-' . $survey['public_code'] . '-qr.png"');
+            header('Cache-Control: private, max-age=3600');
+            echo $png;
+            exit;
+        }
+    }
+
+    http_response_code(404);
+    exit('QR-Code konnte nicht geladen werden.');
+}
+
 // Handle CSV export
 if (isset($_GET['export']) && isset($_GET['secret'])) {
     $code = $_GET['secret'];
@@ -15,24 +39,18 @@ if (isset($_GET['export']) && isset($_GET['secret'])) {
         $responses = getResponses($survey['id']);
         $groupedResponses = groupResponsesBySubmission($responses);
 
-        // Set CSV headers
         header('Content-Type: text/csv; charset=utf-8');
         header('Content-Disposition: attachment; filename="feedback_' . $survey['public_code'] . '_' . date('Y-m-d') . '.csv"');
 
-        // Open output stream
         $output = fopen('php://output', 'w');
+        fprintf($output, chr(0xEF) . chr(0xBB) . chr(0xBF));
 
-        // Add BOM for UTF-8 Excel compatibility
-        fprintf($output, chr(0xEF).chr(0xBB).chr(0xBF));
-
-        // Create header row
         $headers = ['Zeitstempel'];
         foreach ($questions as $question) {
             $headers[] = $question['question_text'];
         }
         fputcsv($output, $headers, ';', '"', '\\');
 
-        // Add data rows
         foreach ($groupedResponses as $group) {
             $row = [];
             $timestamp = '';
@@ -70,97 +88,70 @@ if (isset($_GET['code'])) {
 } elseif (isset($_POST['title']) || isset($_GET['create'])) {
     $page = 'create';
 } elseif (isset($_GET['page'])) {
-    $page = $_GET['page'];
+    $allowedPages = ['home', 'create', 'about', 'impressum'];
+    $page = in_array($_GET['page'], $allowedPages, true) ? $_GET['page'] : 'home';
 }
 
-$pageTitle = match($page) {
-    'feedback' => 'Feedback geben',
-    'results' => 'Ergebnisse',
-    'create' => 'Erstellen',
-    'about' => 'Über uns',
-    'impressum' => 'Impressum',
-    default => 'Feedbacksafe'
+$pageTitle = match ($page) {
+    'feedback' => 'Feedback geben · Feedbacksafe',
+    'results' => 'Ergebnisse · Feedbacksafe',
+    'create' => 'Formular erstellen · Feedbacksafe',
+    'about' => 'Über · Feedbacksafe',
+    'impressum' => 'Impressum · Feedbacksafe',
+    default => 'Feedbacksafe · Anonymes Feedback-Tool'
 };
+
+$isWidePage = $page === 'results' || ($page === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST');
+$containerClass = $isWidePage ? 'container container--wide' : 'container';
 ?>
 <!DOCTYPE html>
 <html lang="de">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= htmlspecialchars($pageTitle) ?></title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@0.9.4/css/bulma.min.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <style>
-        .star-rating {
-            font-size: 2rem;
-            cursor: pointer;
-            user-select: none;
-        }
-        .star-rating .star {
-            color: #ddd;
-            transition: color 0.2s;
-        }
-        .star-rating .star.active,
-        .star-rating .star:hover,
-        .star-rating .star:hover ~ .star {
-            color: #FFD700;
-        }
-        .star-display {
-            font-size: 1.5rem;
-        }
-        .star-display .star {
-            color: #FFD700;
-        }
-        .star-display .star.empty {
-            color: #ddd;
-        }
-        .hero {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        }
-        .box-card {
-            transition: transform 0.2s, box-shadow 0.2s;
-        }
-        .box-card:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 8px 16px rgba(0,0,0,0.2);
-        }
-        .qr-code {
-            border: 2px solid #dbdbdb;
-            border-radius: 8px;
-            padding: 10px;
-            background: white;
-            display: inline-block;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-        }
-        .box[draggable="true"] {
-            cursor: move;
-        }
-        .box[draggable="true"]:hover {
-            background-color: #f5f5f5;
-        }
-    </style>
+    <title><?= escape($pageTitle) ?></title>
+    <script>
+        (function() {
+            try {
+                var t = localStorage.getItem('feedbacksafe-theme');
+                if (t === 'dark' || t === 'light') {
+                    document.documentElement.dataset.theme = t;
+                }
+            } catch (e) {}
+        })();
+    </script>
+    <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
-    <section class="hero is-primary is-small">
-        <div class="hero-body">
-            <div class="container has-text-centered">
-                <h1 class="title is-1">
-                    <a href="index.php" class="has-text-white" style="text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 15px;">
-                        <img src="assets/logo.png" alt="Feedbacksafe Logo" style="height: 60px; width: auto;">
-                        <span>Feedbacksafe</span>
-                    </a>
-                </h1>
-                <p class="subtitle is-4">
-                    Anonymes Feedback-Tool
-                </p>
-            </div>
-        </div>
-    </section>
+    <a class="skip-link" href="#main-content">Zum Inhalt springen</a>
 
-    <section class="section">
-        <div class="container">
+    <header class="site-header">
+        <div class="site-header__inner">
+            <a href="index.php" class="brand">
+                <span class="brand__mark" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+                        <polyline points="9.5 12 11.2 13.7 15 9.8"/>
+                    </svg>
+                </span>
+                <span>Feedbacksafe</span>
+            </a>
+
+            <nav class="site-nav" aria-label="Hauptnavigation">
+                <a href="?create" class="site-nav__link"<?= $page === 'create' ? ' aria-current="page"' : '' ?>>Erstellen</a>
+                <a href="?page=about" class="site-nav__link"<?= $page === 'about' ? ' aria-current="page"' : '' ?>>Über</a>
+                <button type="button" class="theme-toggle" data-theme-toggle aria-label="Farbschema umschalten" aria-pressed="false">
+                    <span class="icon-moon"><?= svgIcon('moon', 18) ?></span>
+                    <span class="icon-sun"><?= svgIcon('sun', 18) ?></span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <main id="main-content" class="site-main">
+        <div class="<?= $containerClass ?>">
             <?php
-            switch($page) {
+            switch ($page) {
                 case 'feedback':
                     require 'pages/feedback.php';
                     break;
@@ -182,23 +173,18 @@ $pageTitle = match($page) {
             }
             ?>
         </div>
-    </section>
+    </main>
 
-    <footer class="footer">
-        <div class="content has-text-centered">
-
-
-            <p class="mt-3">
-                <a href="?page=about" class="has-text-grey mr-3">
-
-                    <span>Über</span>
-                </a>
-                <a href="?page=impressum" class="has-text-grey">
-
-                    <span>Impressum</span>
-                </a>
-            </p>
+    <footer class="site-footer">
+        <div class="site-footer__inner">
+            <span>Anonymes Feedback ohne Anmeldung, Cookies oder Tracking.</span>
+            <div class="site-footer__links">
+                <a href="?page=about">Über</a>
+                <a href="?page=impressum">Impressum</a>
+            </div>
         </div>
     </footer>
+
+    <script src="assets/app.js" defer></script>
 </body>
 </html>

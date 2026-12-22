@@ -109,7 +109,7 @@ function getResponses($surveyId) {
         FROM responses r
         JOIN questions q ON r.question_id = q.id
         WHERE r.survey_id = ?
-        ORDER BY q.sort_order, r.submitted_at
+        ORDER BY r.submitted_at, q.sort_order
     ");
     $stmt->execute([$surveyId]);
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
